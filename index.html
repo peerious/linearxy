@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Bomb Defuser v3.1</title>
+<style>
+body{font-family:Arial;background:#101820;color:white;text-align:center;overflow:hidden}
+#gameArea{display:none}
+#timer{font-size:48px;color:#ff6666}
+#bomb{font-size:90px}
+canvas{position:fixed;left:0;top:0;pointer-events:none}
+</style>
+</head>
+<body>
+<h1>💣 Bomb Defuser v3.1</h1>
+
+<div id="startScreen">
+<h2>ตั้งค่าเกม</h2>
+จำนวนข้อ
+<select id="numQuestions"><option>5</option><option selected>10</option><option>15</option></select><br><br>
+เวลาต่อข้อ
+<select id="timePerQuestion">
+    <option>20</option>
+    <option>30</option>
+    <option>45</option>
+    <option>60</option>
+    <option>90</option>
+    <option selected>120</option>
+</select><br><br>
+
+<button onclick="startGame()">🚀 เริ่มเกม</button>
+</div>
+
+<div id="gameArea">
+<div id="bomb">💣</div>
+<div id="timer">20</div>
+<div>ข้อ <span id="currentQ">1</span>/<span id="totalQ">10</span></div>
+<div id="problem"></div>
+<div>
+x=<input id="xans">
+y=<input id="yans">
+<button onclick="checkAnswer()">ตอบ</button>
+</div>
+<div id="msg"></div>
+</div>
+
+<canvas id="fx"></canvas>
+
+<script>
+let totalQuestions=10,currentQuestion=1,questionTime=20;
+let solutionX=0,solutionY=0,timeLeft=20,timerID;
+let particles=[],shake=0;
+
+const canvas=document.getElementById('fx');
+canvas.width=window.innerWidth;
+canvas.height=window.innerHeight;
+const ctx=canvas.getContext('2d');
+
+function explosionSound(){
+ const a=new(window.AudioContext||window.webkitAudioContext)();
+ const b=a.createBuffer(1,a.sampleRate*0.8,a.sampleRate);
+ const d=b.getChannelData(0);
+ for(let i=0;i<d.length;i++){
+   d[i]=(Math.random()*2-1)*Math.exp(-5*i/d.length);
+ }
+ const src=a.createBufferSource();
+ src.buffer=b;
+ src.connect(a.destination);
+ src.start();
+}
+
+function makeExplosion(){
+ particles=[];
+ for(let i=0;i<250;i++){
+   particles.push({
+    x:window.innerWidth/2,
+    y:window.innerHeight/2,
+    vx:(Math.random()-0.5)*20,
+    vy:(Math.random()-0.5)*20,
+    life:100
+   });
+ }
+ shake=30;
+}
+
+function animateFX(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+
+ if(shake>0){
+   document.body.style.transform=
+     `translate(${(Math.random()-0.5)*shake}px,
+                ${(Math.random()-0.5)*shake}px)`;
+   shake*=0.9;
+ } else {
+   document.body.style.transform='translate(0,0)';
+ }
+
+ particles.forEach(p=>{
+   p.x+=p.vx;
+   p.y+=p.vy;
+   p.vy+=0.1;
+   p.life--;
+
+   ctx.fillStyle=`rgba(255,${Math.random()*255},0,${p.life/100})`;
+   ctx.beginPath();
+   ctx.arc(p.x,p.y,5,0,2*Math.PI);
+   ctx.fill();
+ });
+
+ particles=particles.filter(p=>p.life>0);
+
+ requestAnimationFrame(animateFX);
+}
+
+function startGame(){
+ totalQuestions=+document.getElementById('numQuestions').value;
+ questionTime=+document.getElementById('timePerQuestion').value;
+ document.getElementById('startScreen').style.display='none';
+ document.getElementById('gameArea').style.display='block';
+ document.getElementById('totalQ').innerText=totalQuestions;
+ currentQuestion=1;
+ newQuestion();
+}
+
+function newQuestion(){
+ clearInterval(timerID);
+
+ let x=Math.floor(Math.random()*9)+1;
+ let y=Math.floor(Math.random()*9)+1;
+ let a=Math.floor(Math.random()*5)+1;
+ let b=Math.floor(Math.random()*5)+1;
+ let d=Math.floor(Math.random()*5)+1;
+ let e=Math.floor(Math.random()*5)+1;
+
+ while(a*e-b*d===0){
+   d=Math.floor(Math.random()*5)+1;
+   e=Math.floor(Math.random()*5)+1;
+ }
+
+ solutionX=x; solutionY=y;
+
+ document.getElementById('problem').innerHTML=
+ `<h2>${a}x+${b}y=${a*x+b*y}<br>${d}x+${e}y=${d*x+e*y}</h2>`;
+
+ document.getElementById('currentQ').innerText=currentQuestion;
+
+ timeLeft=questionTime;
+ document.getElementById('timer').innerText=timeLeft;
+
+ timerID=setInterval(()=>{
+   timeLeft--;
+   document.getElementById('timer').innerText=timeLeft;
+   if(timeLeft<=0) loseGame();
+ },1000);
+}
+
+function checkAnswer(){
+ let x=+document.getElementById('xans').value;
+ let y=+document.getElementById('yans').value;
+
+ if(x===solutionX && y===solutionY){
+   currentQuestion++;
+   if(currentQuestion>totalQuestions){
+      clearInterval(timerID);
+      document.getElementById('bomb').innerHTML='🏆';
+      document.getElementById('msg').innerHTML='<h2>🎉 ชนะเกม!</h2>';
+   } else {
+      newQuestion();
+   }
+ } else {
+   document.getElementById('msg').innerHTML='❌ ไม่ถูกต้อง';
+ }
+}
+
+function loseGame(){
+ clearInterval(timerID);
+ document.getElementById('bomb').innerHTML='💥';
+ document.getElementById('msg').innerHTML='<h2>💥 BOOM! เกมจบ</h2>';
+ explosionSound();
+ makeExplosion();
+}
+
+animateFX();
+</script>
+</body></html>
